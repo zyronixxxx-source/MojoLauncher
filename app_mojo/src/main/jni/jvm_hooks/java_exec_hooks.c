@@ -23,11 +23,10 @@ static jbyteArray stringToBytes(JNIEnv *env, const char* string) {
 }
 
 // Replace the env block with the one that has the desired LD_LIBRARY_PATH/PATH.
-// (Due to my laziness this ignores the current contents of the block)
 static void replaceLibPathInEnvBlock(JNIEnv *env, jbyteArray* envBlock, jint* envc, const char* directory) {
     static bool env_block_replacement_warning = false;
     if(*envBlock != NULL && !env_block_replacement_warning) {
-        printf("exec_hooks WARN: replaceLibPathInEnvBlock does not preserve original env. Please notify PojavLauncherTeam if you need that feature\n");
+        printf("exec_hooks WARN: replaceLibPathInEnvBlock does not preserve original env. Please notify PojavLauncherTeam if you need that feature\\n");
         env_block_replacement_warning = true;
     }
     char envStr[1024];
@@ -46,29 +45,31 @@ static jint hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mo
     const char *pProg = (char *)((*env)->GetByteArrayElements(env, prog, NULL));
     const char* pProgBaseName = basename(pProg);
     const size_t basename_len = strlen(pProgBaseName);
-    char prog_basename[basename_len];
-    memcpy(&prog_basename, pProgBaseName, basename_len + 1);
-    (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, 0);
+    char prog_basename[basename_len + 1];
+    memcpy(prog_basename, pProgBaseName, basename_len + 1);
+    (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, JNI_ABORT);
 
     if(strcmp(prog_basename, "xdg-open") == 0) {
-        // When invoking xdg-open, send the open URL into Android
         jbyte* elements = (*env)->GetByteArrayElements(env, argBlock, NULL);
         openLink((const char*) elements);
         (*env)->ReleaseByteArrayElements(env, argBlock, elements, JNI_ABORT);
         return 0;
     }else if(strcmp(prog_basename, "ffmpeg") == 0) {
-        // When invoking ffmpeg, always replace the program path with the path to ffmpeg from the plugin.
-        // This allows us to replace the executable name, which is needed because android doesn't allow
-        // us to put files that don't start with "lib" and end with ".so" into folders that we can execute
-        // from
-
-        // Also add LD_LIBRARY_PATH and PATH for the lib in order to override the ones from the launcher, since
-        // they may interfere with ffmpeg dependencies.
-        // The path is supplied directly from the launcher through JNI.
-
         if(ffmpeg_path != NULL) {
-            replaceLibPathInEnvBlock(env, &envBlock, &envc, dirname(ffmpeg_path));
-            prog = stringToBytes(env, ffmpeg_path);
+            // dirname() may modify its input. Use a copy so ffmpeg_path remains
+            // the full executable path passed to forkAndExec below.
+            char* ffmpeg_dir_path = strdup(ffmpeg_path);
+            if(ffmpeg_dir_path != NULL) {
+                const char* ffmpeg_dir = dirname(ffmpeg_dir_path);
+                replaceLibPathInEnvBlock(env, &envBlock, &envc, ffmpeg_dir);
+                free(ffmpeg_dir_path);
+                prog = stringToBytes(env, ffmpeg_path);
+                printf("exec hooks: launching FFmpeg from plugin path\\n");
+            } else {
+                printf("exec hooks: failed to copy FFmpeg plugin path\\n");
+            }
+        } else {
+            printf("exec hooks: FFmpeg plugin path is not configured\\n");
         }
     }
     return orig_ProcessImpl_forkAndExec(env, process, mode, helperpath, prog, argBlock, argc, envBlock, envc, dir, std_fds, redirectErrorStream);
@@ -78,7 +79,7 @@ static jint hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mo
 void hookExec(JNIEnv *env) {
     void* libjava = dlopen("libjava.so", RTLD_NOLOAD);
     if(libjava == NULL) {
-        printf("Failed to register forkAndExec: libjava not found\n");
+        printf("Failed to register forkAndExec: libjava not found\\n");
         return;
     }
     jclass hookClass;
@@ -89,9 +90,12 @@ void hookExec(JNIEnv *env) {
     } else {
         hookClass = (*env)->FindClass(env, "java/lang/UNIXProcess");
     }
-    if(hookClass == NULL) {
-        (*env)->ExceptionDescribe(env);
-        (*env)->ExceptionClear(env);
+    if(hookClass == NULL || orig_ProcessImpl_forkAndExec == NULL) {
+        if((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        printf("Failed to locate forkAndExec implementation\\n");
         return;
     }
     JNINativeMethod methods[] = {
@@ -102,13 +106,12 @@ void hookExec(JNIEnv *env) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
     }else {
-        printf("Registered forkAndExec\n");
+        printf("Registered forkAndExec\\n");
     }
 }
-
 
 JNIEXPORT void JNICALL
 Java_git_artdeell_mojo_utils_JREUtils_setFfmpegPath(JNIEnv *env, jclass clazz, jstring path) {
     save_jvm_string(env, path, &ffmpeg_path);
-    if(ffmpeg_path) printf("exec hooks: overridden ffmpeg path: %s\\n", ffmpeg_path);
+    if(ffmpeg_path) printf("exec hooks: configured FFmpeg plugin path\\n");
 }
