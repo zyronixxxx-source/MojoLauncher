@@ -75,10 +75,10 @@ public class JREUtils {
         reader.close();
     }
 
-    public static void setupFfmpegEnv(Context ctx, Map<String, String> envMap) {
+    public static void setupFfmpegEnv(Context ctx) {
         LibraryPlugin ffmpeg = LibraryPlugin.discoverPlugin(ctx, LibraryPlugin.ID_FFMPEG_PLUGIN);
         if(ffmpeg == null) return;
-        envMap.put("POJAV_FFMPEG_PATH", ffmpeg.resolveAbsolutePath("libffmpeg.so"));
+        setFfmpegPath(ffmpeg.resolveAbsolutePath("libffmpeg.so"));
     }
     public static void setGameEnvironment(Context context, Map<String, String> versionSpecificEnv) throws Throwable {
         Map<String, String> envMap = new ArrayMap<>();
@@ -87,7 +87,7 @@ public class JREUtils {
 		File modRuntimeDir = new File(Tools.DIR_CACHE, "app_runtime_mod");
 		envMap.put("MOD_ANDROID_RUNTIME", modRuntimeDir.getAbsolutePath());
 
-        setupFfmpegEnv(context, envMap);
+        setupFfmpegEnv(context);
 
         if(LauncherPreferences.PREF_BIG_CORE_AFFINITY) envMap.put("POJAV_BIG_CORE_AFFINITY", "1");
         if(LauncherPreferences.PREF_ALSOFT_FORCE_OPENSL) envMap.put("ALSOFT_DRIVERS", "opensl");
@@ -171,6 +171,7 @@ public class JREUtils {
     public static native void setLdLibraryPath(String ldLibraryPath);
     // See the redirect hook on the JNI side
     public static native void setLibraryOverrides(String basePath, String overridelibs);
+    public static native void setFfmpegPath(String path);
     static {
         System.loadLibrary("mojort");
         System.loadLibrary("mojoawt");
