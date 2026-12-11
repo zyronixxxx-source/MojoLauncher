@@ -104,11 +104,11 @@ void hookExec(JNIEnv *env) {
     }else {
         printf("Registered forkAndExec\n");
     }
+}
 
 
 JNIEXPORT void JNICALL
 Java_git_artdeell_mojo_utils_JREUtils_setFfmpegPath(JNIEnv *env, jclass clazz, jstring path) {
     save_jvm_string(env, path, &ffmpeg_path);
     if(ffmpeg_path) printf("exec hooks: overridden ffmpeg path: %s\\n", ffmpeg_path);
-}
 }
