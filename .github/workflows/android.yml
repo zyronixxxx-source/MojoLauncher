@@ -120,3 +120,5 @@ jobs:
           releaseFiles: out/app-gplay.aab
           track: internal
           inAppUpdatePriority: 5
+
+# Trigger build after registering workflow on the default branch.
