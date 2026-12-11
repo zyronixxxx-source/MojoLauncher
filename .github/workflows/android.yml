@@ -62,12 +62,12 @@ jobs:
         run: |
           # Build the launcher
           gradle :app_mojo:assembleFullDebug
-          mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/app-debug-full.apk
+          mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/mjlauncher2.apk
 
       - name: Build Debug .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeDebug
-          mv app_mojo/build/outputs/apk/noruntime/debug/app_mojo-noruntime-debug.apk out/app-debug-noruntime.apk
+          mv app_mojo/build/outputs/apk/noruntime/debug/app_mojo-noruntime-debug.apk out/mjlauncher2-noruntime.apk
       - name: Build Nightly Release .apk
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
@@ -75,20 +75,20 @@ jobs:
           mv app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/MojoLauncher-release.apk
       - name: Gen md5sums
         run: |
-          md5sum out/app-debug-full.apk > out/app-debug-full.md5
-          md5sum out/app-debug-noruntime.apk > out/app-debug-noruntime.md5
+          md5sum out/mjlauncher2.apk > out/mjlauncher2.md5
+          md5sum out/mjlauncher2-noruntime.apk > out/mjlauncher2-noruntime.md5
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: out/app-debug-full.apk
+          name: mjlauncher2
+          path: out/mjlauncher2.apk
 
       - name: Upload Debug APK (No runtime)
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-noruntime
-          path: out/app-debug-noruntime.apk
+          name: mjlauncher2-noruntime
+          path: out/mjlauncher2-noruntime.apk
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
